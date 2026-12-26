@@ -1,6 +1,6 @@
-// StreetQuest service worker: cache-first for same-origin GETs so the
-// installed PWA opens offline; network responses refresh the cache.
-const CACHE = 'streetquest-v1';
+// StreetQuest service worker: network-first so deploys take effect
+// immediately; cache is offline fallback only.
+const CACHE = 'streetquest-v2';
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE).then((cache) => cache.addAll(['./'])).then(() => self.skipWaiting())
@@ -17,17 +17,14 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
   event.respondWith(
-    caches.match(request).then((cached) => {
-      const network = fetch(request)
-        .then((response) => {
-          if (response.ok) {
-            const copy = response.clone();
-            caches.open(CACHE).then((cache) => cache.put(request, copy));
-          }
-          return response;
-        })
-        .catch(() => cached);
-      return cached || network;
-    })
+    fetch(request)
+      .then((response) => {
+        if (response.ok) {
+          const copy = response.clone();
+          caches.open(CACHE).then((cache) => cache.put(request, copy));
+        }
+        return response;
+      })
+      .catch(() => caches.match(request))
   );
 });
